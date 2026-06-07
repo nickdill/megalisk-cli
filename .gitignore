@@ -1,0 +1,5 @@
+megalisk
+megalisk-darwin-*
+megalisk-linux-*
+*.env
+.env
