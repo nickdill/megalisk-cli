@@ -3,3 +3,4 @@ megalisk-darwin-*
 megalisk-linux-*
 *.env
 .env
+.claude/
