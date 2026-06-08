@@ -9,10 +9,19 @@ import (
 
 var version = "dev"
 
+const banner = `┏┳┓┏━╸┏━╸┏━┓╻  ╻┏━┓╻┏
+┃┃┃┣╸ ┃╺┓┣━┫┃  ┃┗━┓┣┻┓
+╹ ╹┗━╸┗━┛╹ ╹┗━╸╹┗━┛╹ ╹`
+
 var rootCmd = &cobra.Command{
-	Use:     "megalisk",
+	Use:     "mega",
 	Short:   "Megalisk — monolithic container orchestration made simple",
 	Version: version,
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Println(banner)
+		fmt.Println()
+		cmd.Help()
+	},
 }
 
 func Execute() {
@@ -27,6 +36,9 @@ func init() {
 	rootCmd.AddCommand(newCmd)
 	rootCmd.AddCommand(createCmd)
 	rootCmd.AddCommand(runCmd)
+	rootCmd.AddCommand(devCmd)
 	rootCmd.AddCommand(buildCmd)
 	rootCmd.AddCommand(deployCmd)
+	rootCmd.AddCommand(debugCmd)
+	rootCmd.AddCommand(logsCmd)
 }

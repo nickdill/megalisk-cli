@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -e
 
+MEGALISK_VERSION=0.0
+# Remove once a version exists, none yet causes crash
+
 REPO="nickdill/megalisk-cli"
-BINARY="megalisk"
+BINARY="mega"
 INSTALL_DIR="$HOME/.local/bin"
 
 # Colors
@@ -89,4 +92,4 @@ else
 fi
 
 info "$BINARY $VERSION installed to $INSTALL_DIR/$BINARY"
-info "Run 'megalisk --help' to get started."
+info "Run 'mega --help' to get started."

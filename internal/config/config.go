@@ -22,11 +22,15 @@ type Config struct {
 	Modules map[string]*Module `yaml:"modules"`
 }
 
-func Load() (*Config, error) {
-	path := "megalisk.yml"
+func Path() string {
 	if _, err := os.Stat("megalisk.local.yml"); err == nil {
-		path = "megalisk.local.yml"
+		return "megalisk.local.yml"
 	}
+	return "megalisk.yml"
+}
+
+func Load() (*Config, error) {
+	path := Path()
 
 	data, err := os.ReadFile(path)
 	if err != nil {

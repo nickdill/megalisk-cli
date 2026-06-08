@@ -1,12 +1,20 @@
 package cmd
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 )
+
+const templateTarballURL = "https://codeload.github.com/nickdill/megalisk-template/tar.gz/refs/heads/main"
 
 var newCmd = &cobra.Command{
 	Use:   "new <name>",
@@ -21,99 +29,108 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-
 	projectDir := filepath.Join(base, name)
-	megaliskDir := filepath.Join(projectDir, ".megalisk")
-	scriptsDir := filepath.Join(projectDir, "scripts")
-	modulesDir := filepath.Join(projectDir, "modules")
 
-	for _, dir := range []string{megaliskDir, scriptsDir, modulesDir} {
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return fmt.Errorf("could not create directory: %w", err)
-		}
+	fmt.Println("Downloading template from github.com/nickdill/megalisk-template...")
+
+	resp, err := http.Get(templateTarballURL)
+	if err != nil {
+		return fmt.Errorf("could not download template: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("could not download template: HTTP %d", resp.StatusCode)
 	}
 
-	files := map[string]string{
-		"megalisk.yml":            newProjectYMLTemplate(name),
-		".megalisk/setup.sh":      setupSHTemplate,
-		".megalisk/run.sh":        runSHTemplate,
-		"scripts/generate-compose.sh": generateComposeSHTemplate,
-		"scripts/generate-nginx.sh":   generateNginxSHTemplate,
-		".gitignore":              gitignoreTemplate,
-		".env.example":            envExampleTemplate,
+	if err := extractTarGz(resp.Body, projectDir, name); err != nil {
+		return fmt.Errorf("could not extract template: %w", err)
 	}
 
-	for rel, content := range files {
-		full := filepath.Join(projectDir, rel)
-		if err := os.WriteFile(full, []byte(content), 0755); err != nil {
-			return fmt.Errorf("could not write %s: %w", rel, err)
-		}
-		fmt.Printf("  create %s/%s\n", name, rel)
+	if err := setProjectName(filepath.Join(projectDir, "megalisk.yml"), name); err != nil {
+		return fmt.Errorf("could not set project name: %w", err)
 	}
 
 	fmt.Printf("\nProject '%s' created. Next steps:\n", name)
 	fmt.Printf("  cd %s\n", name)
 	fmt.Printf("  # Edit megalisk.yml to add your modules\n")
-	fmt.Printf("  megalisk run\n")
+	fmt.Printf("  mega run\n")
 	return nil
 }
 
-func newProjectYMLTemplate(name string) string {
-	return fmt.Sprintf(`version: "0.1"
-name: "%s"
-type: megalisk
-modules:
-  # Add your modules here:
-  # myapp:
-  #   image: myorg/myapp:latest
-  #   port: 3000
-  #   domain: myapp.example.com
-  #   env:
-  #     NODE_ENV: production
-`, name)
+// extractTarGz decompresses a GitHub tarball into destDir, stripping the
+// top-level directory prefix that GitHub adds (e.g. "owner-repo-sha/").
+func extractTarGz(r io.Reader, destDir, projectName string) error {
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+
+	tr := tar.NewReader(gz)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+
+		// Strip the first path component and skip .git entries.
+		parts := strings.SplitN(hdr.Name, "/", 2)
+		if len(parts) < 2 || parts[1] == "" {
+			continue
+		}
+		rel := parts[1]
+		if strings.HasPrefix(rel, ".git/") || rel == ".git" {
+			continue
+		}
+
+		// Guard against path traversal.
+		full := filepath.Join(destDir, rel)
+		if !strings.HasPrefix(full, destDir+string(os.PathSeparator)) {
+			return fmt.Errorf("invalid path in archive: %s", hdr.Name)
+		}
+
+		switch hdr.Typeflag {
+		case tar.TypeDir:
+			if err := os.MkdirAll(full, 0755); err != nil {
+				return err
+			}
+		case tar.TypeReg:
+			if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+				return err
+			}
+			perm := os.FileMode(hdr.Mode).Perm()
+			f, err := os.OpenFile(full, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
+			if err != nil {
+				return err
+			}
+			if _, err := io.Copy(f, tr); err != nil {
+				f.Close()
+				return err
+			}
+			f.Close()
+			fmt.Printf("  create %s/%s\n", projectName, rel)
+		}
+	}
+	return nil
 }
 
-const generateComposeSHTemplate = `#!/bin/sh
-set -e
-# Generate docker-compose.override.yml from megalisk.yml
-# See megalisk-template for a full implementation
-echo "services:" > docker-compose.override.yml
-
-port=4000
-yq '.modules | to_entries | .[]' "$CONFIG_FILE" | while read -r entry; do
-    name=$(echo "$entry" | yq '.key')
-    image=$(echo "$entry" | yq '.value.image')
-    internal_port=$(echo "$entry" | yq '.value.port')
-    echo "  ${name}:" >> docker-compose.override.yml
-    echo "    image: ${image}" >> docker-compose.override.yml
-    echo "    ports:" >> docker-compose.override.yml
-    echo "      - \"${port}:${internal_port}\"" >> docker-compose.override.yml
-    port=$((port + 1))
-done
-`
-
-const generateNginxSHTemplate = `#!/bin/sh
-set -e
-# Generate nginx configs from megalisk.yml
-mkdir -p nginx/conf.d
-
-yq '.modules | to_entries | .[]' "$CONFIG_FILE" | while read -r entry; do
-    name=$(echo "$entry" | yq '.key')
-    domain=$(echo "$entry" | yq '.value.domain')
-    echo "server { server_name ${domain}; location / { proxy_pass http://${name}; } }" \
-        > "nginx/conf.d/${name}.conf"
-done
-`
-
-const gitignoreTemplate = `.env
-modules/
-docker-compose.override.yml
-nginx/conf.d/
-`
-
-const envExampleTemplate = `# Copy to .env and fill in values
-AWS_REGION=us-east-2
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-REGISTRY=
-`
+// setProjectName patches the `name:` field in megalisk.yml.
+func setProjectName(ymlPath, name string) error {
+	data, err := os.ReadFile(ymlPath)
+	if err != nil {
+		return err
+	}
+	var cfg map[string]any
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return err
+	}
+	cfg["name"] = name
+	out, err := yaml.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(ymlPath, out, 0644)
+}

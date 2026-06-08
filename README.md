@@ -6,18 +6,28 @@ Megalisk uses Docker Compose + Nginx to orchestrate your apps behind a single ho
 
 ---
 
+## Dependencices
+
+Go
+
+```sh
+brew install go
+```
+
+---
+
 ## Install
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/nickdill/megalisk-cli/main/install.sh | bash
 ```
 
-Works on macOS and Linux (Intel and Apple Silicon). The installer places the `megalisk` binary in `~/.local/bin` and updates your shell config automatically — no manual PATH changes needed.
+Works on macOS and Linux (Intel and Apple Silicon). The installer places the `mega` binary in `~/.local/bin` and updates your shell config automatically — no manual PATH changes needed.
 
 To verify:
 
 ```sh
-megalisk --version
+mega --version
 ```
 
 ---
@@ -27,7 +37,7 @@ megalisk --version
 **Start a new project:**
 
 ```sh
-megalisk new myproject
+mega new myproject
 cd myproject
 ```
 
@@ -51,7 +61,7 @@ modules:
 **Start everything:**
 
 ```sh
-megalisk run
+mega run
 ```
 
 ---
@@ -60,12 +70,15 @@ megalisk run
 
 | Command | Description |
 |---|---|
-| `megalisk new <name>` | Create a new megalisk project directory |
-| `megalisk init` | Initialize the current directory as a megalisk project |
-| `megalisk create <name>` | Add a new module to an existing project |
-| `megalisk run` | Start all services locally |
-| `megalisk build` | Build docker images *(coming soon)* |
-| `megalisk deploy` | Deploy to EC2 *(coming soon)* |
+| `mega new <name>` | Create a new megalisk project directory |
+| `mega init` | Initialize the current directory as a megalisk project |
+| `mega create <name>` | Add a new module to an existing project |
+| `mega run` | Start all services locally |
+| `mega dev` | Start all services in development mode |
+| `mega logs [service...]` | Tail Docker logs for all services (or a specific one) |
+| `mega debug` | Print the active config file and its contents |
+| `mega build` | Build docker images *(coming soon)* |
+| `mega deploy` | Deploy to EC2 *(coming soon)* |
 
 ---
 
@@ -107,7 +120,7 @@ Each megalisk project has a `.megalisk/` directory with two shell scripts:
 - **`setup.sh`** — runs once on first deploy: pulls images, clones modules, installs dependencies
 - **`run.sh`** — starts Docker Compose, generates Nginx configs, reloads routing
 
-`megalisk run` calls these scripts directly. On a remote server, they're triggered by AWS CodeDeploy (see `appspec.yml`).
+`mega run` calls these scripts directly. On a remote server, they're triggered by AWS CodeDeploy (see `appspec.yml`).
 
 ---
 

@@ -103,7 +103,7 @@ echo "[Megalisk] Generating nginx configs..."
 sh scripts/generate-nginx.sh
 
 echo "[Megalisk] Starting services..."
-docker-compose up -d
+docker compose up -d
 
 docker exec nginx-webserver nginx -s reload 2>/dev/null || true
 
