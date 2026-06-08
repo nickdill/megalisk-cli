@@ -1,2 +1,0 @@
-- Bug where `megalisk new <x>` just creates files on demand, should pull repo instead
-    - created files are missing things

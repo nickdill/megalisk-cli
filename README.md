@@ -6,16 +6,6 @@ Megalisk uses Docker Compose + Nginx to orchestrate your apps behind a single ho
 
 ---
 
-## Dependencices
-
-Go
-
-```sh
-brew install go
-```
-
----
-
 ## Install
 
 ```sh
@@ -79,6 +69,7 @@ mega run
 | `mega debug` | Print the active config file and its contents |
 | `mega build` | Build docker images *(coming soon)* |
 | `mega deploy` | Deploy to EC2 *(coming soon)* |
+| `mega update` | Pull latest CLI changes and rebuild |
 
 ---
 
@@ -132,6 +123,8 @@ Each megalisk project has a `.megalisk/` directory with two shell scripts:
 
 ---
 
-## Contributing
+## Development
+
+Requires Go ≥ 1.22. Run `./install-local.sh` to build from source — it will install Go automatically if not found.
 
 See [NOTES.md](NOTES.md) for project internals, release process, and development setup.

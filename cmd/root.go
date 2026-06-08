@@ -41,4 +41,6 @@ func init() {
 	rootCmd.AddCommand(deployCmd)
 	rootCmd.AddCommand(debugCmd)
 	rootCmd.AddCommand(logsCmd)
+	rootCmd.AddCommand(updateCmd)
+	rootCmd.AddCommand(downCmd)
 }

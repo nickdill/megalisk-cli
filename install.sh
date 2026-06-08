@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -e
 
-MEGALISK_VERSION=0.0
-# Remove once a version exists, none yet causes crash
-
 REPO="nickdill/megalisk-cli"
 BINARY="mega"
 INSTALL_DIR="$HOME/.local/bin"
