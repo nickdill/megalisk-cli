@@ -30,14 +30,24 @@ case "$ARCH" in
   *) error "Unsupported architecture: $ARCH." ;;
 esac
 
-# Fetch latest release tag
-info "Fetching latest release..."
-VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
-  | grep '"tag_name"' \
-  | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')
+# Fetch latest release tag (or use explicit version override)
+if [ -n "$MEGALISK_VERSION" ]; then
+  VERSION="$MEGALISK_VERSION"
+  info "Using version $VERSION (from MEGALISK_VERSION)"
+else
+  info "Fetching latest release..."
+  API_RESPONSE=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null || true)
 
-if [ -z "$VERSION" ]; then
-  error "Could not determine latest version. Check your internet connection."
+  if echo "$API_RESPONSE" | grep -q '"Not Found"'; then
+    error "No releases found for $REPO. Push a git tag to publish the first release:
+  git tag v0.1.0 && git push origin v0.1.0"
+  fi
+
+  VERSION=$(echo "$API_RESPONSE" | grep '"tag_name"' | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')
+
+  if [ -z "$VERSION" ]; then
+    error "Could not determine latest version. Check your internet connection and try again."
+  fi
 fi
 
 ASSET="${BINARY}-${OS}-${ARCH}"
